@@ -203,6 +203,7 @@ class _HeroBannerState extends State<HeroBanner> {
                                 tmdbId: movie.tmdbId,
                                 tmdbMediaType: movie.tmdbMediaType,
                                 previewMovie: movie,
+                                autoPlay: true,
                               ),
                             ),
                           );
@@ -339,7 +340,7 @@ class _HeroBannerState extends State<HeroBanner> {
                                             style: TextStyle(
                                               fontSize: isShortLandscape ? 12.5 : 14,
                                               fontWeight: FontWeight.w600,
-                                              color: inList ? AppColors.primary : AppColors.textPrimary,
+                                              color: inList ? AppColors.primaryLight : AppColors.textPrimary,
                                             ),
                                           ),
                                         ],

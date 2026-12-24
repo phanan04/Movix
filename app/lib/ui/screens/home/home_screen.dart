@@ -29,6 +29,33 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Trong suốt trên ảnh Hero, đặc dần khi cuộn để chữ bên dưới không đè lên logo và nút
+  Widget _buildAppBarBackground() {
+    final controller = widget.scrollController;
+    Widget background(double t) => Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.lerp(Colors.black.withValues(alpha: 0.75), AppColors.background, t)!,
+                Color.lerp(Colors.black.withValues(alpha: 0.25), AppColors.background, t)!,
+                Color.lerp(Colors.transparent, AppColors.background.withValues(alpha: 0.97), t)!,
+              ],
+              stops: const [0.0, 0.7, 1.0],
+            ),
+          ),
+        );
+    if (controller == null) return background(0);
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final offset = controller.positions.length == 1 ? controller.offset : 0.0;
+        return background((offset / 240).clamp(0.0, 1.0));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
@@ -71,20 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               scrolledUnderElevation: 0,
               surfaceTintColor: Colors.transparent,
               titleSpacing: 16,
-              flexibleSpace: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.75),
-                      Colors.black.withValues(alpha: 0.25),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.7, 1.0],
-                  ),
-                ),
-              ),
+              flexibleSpace: _buildAppBarBackground(),
               title: _buildMobileSourceSwitcher(currentMode),
               actions: [
                 Container(

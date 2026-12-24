@@ -261,7 +261,7 @@ class _MyListScreenState extends State<MyListScreen> with SingleTickerProviderSt
                       controller: _tabController,
                       onTap: (_) => HapticFeedback.selectionClick(),
                       indicatorColor: AppColors.primary,
-                      labelColor: AppColors.primary,
+                      labelColor: AppColors.primaryLight,
                       unselectedLabelColor: AppColors.textSecondary,
                       indicatorWeight: 3,
                       dividerColor: AppColors.border,
@@ -442,7 +442,8 @@ class _MyListScreenState extends State<MyListScreen> with SingleTickerProviderSt
   }
 
   Widget _buildHistoryCard(WatchProgress item) {
-    final epLabel = item.episodeName.trim().isNotEmpty ? item.episodeName.trim() : 'Full';
+    final rawEp = item.episodeName.trim();
+    final epLabel = rawEp.isEmpty || isFullEpisode(rawEp) ? 'Phim lẻ' : rawEp;
     final isSelected = _isSelectionMode && _selectedKeys.contains(item.movieSlug);
 
     return InkWell(

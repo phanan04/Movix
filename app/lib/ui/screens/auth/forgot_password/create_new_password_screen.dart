@@ -54,7 +54,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: AppColors.primaryLight,
                   ),
                 ),
                 const SizedBox(height: 10),

@@ -238,7 +238,7 @@ class _SortFilterBottomSheetState extends State<SortFilterBottomSheet> {
                   'Đặt lại',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.primary,
+                    color: AppColors.primaryLight,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -530,7 +530,7 @@ class _SortFilterBottomSheetState extends State<SortFilterBottomSheet> {
       textAlign: TextAlign.center,
       style: TextStyle(
         color: isAction
-            ? AppColors.primary
+            ? AppColors.primaryLight
             : (isSelected ? Colors.white : AppColors.textSecondary),
         fontSize: 12,
         fontWeight: isSelected || isAction ? FontWeight.bold : FontWeight.w500,

@@ -115,7 +115,7 @@ extension _PlayerControls on _PlayerScreenState {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: AppColors.primary,
+                                color: AppColors.primaryLight,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 shadows: [Shadow(color: Colors.black, blurRadius: 4)],

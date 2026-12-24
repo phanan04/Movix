@@ -92,6 +92,8 @@ extension _DetailLayouts on _MovieDetailScreenState {
     // Nhãn nút phát chuẩn xác: luôn hiển thị đúng tập đang xem dở
     final playLabel = episodes.isEmpty
         ? 'Chưa có nguồn phát'
+        : isFullEpisode(episodes.first.name)
+        ? ((progress?.positionSeconds ?? 0) > 10 ? 'Tiếp tục xem' : 'Xem phim')
         : (progress != null && resumeEp != null
             ? (progress.positionSeconds > 10
                 ? 'Tiếp tục ${resumeEp.name}'
@@ -346,7 +348,7 @@ extension _DetailLayouts on _MovieDetailScreenState {
             ),
             const SizedBox(height: 10),
 
-            // 6. Hàng nút hành động phụ: Nút tròn Lưu/Thích/Chia sẻ + Tương tự/Bình luận
+            // 6. Hàng nút hành động phụ: Nút tròn Lưu/Chia sẻ + Tương tự/Bình luận
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -362,15 +364,6 @@ extension _DetailLayouts on _MovieDetailScreenState {
                       color: inList ? AppColors.primary : Colors.white,
                       onTap: () => _userStorage.toggleMyList(movieItem),
                     );
-                  },
-                ),
-                _buildCircleActionButton(
-                  icon: _isLiked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                  tooltip: 'Thích',
-                  color: _isLiked ? AppColors.primary : Colors.white,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _isLiked = !_isLiked);
                   },
                 ),
                 _buildCircleActionButton(

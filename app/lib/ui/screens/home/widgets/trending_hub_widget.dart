@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/models/movie_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../providers/movie_providers.dart';
 import '../../../widgets/cached_poster_image.dart';
@@ -41,13 +42,17 @@ class _TrendingHubWidgetState extends ConsumerState<TrendingHubWidget> {
             children: [
               const Icon(Icons.local_fire_department_rounded, color: AppColors.primary, size: 22),
               const SizedBox(width: 6),
-              const Text(
+              const Flexible(
+                child: Text(
                 'Bảng Xếp Hạng Thịnh Hành',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                   letterSpacing: -0.3,
+                ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -288,7 +293,7 @@ class _TrendingHubWidgetState extends ConsumerState<TrendingHubWidget> {
                       const SizedBox(height: 2),
                       // Năm / Tập
                       Text(
-                        movie.year > 0 ? '${movie.year}' : (movie.episodeCurrent.isNotEmpty ? movie.episodeCurrent : 'Mới'),
+                        movie.year > 0 ? '${movie.year}' : (movie.episodeCurrent.isNotEmpty ? movieKindLabel(movie.episodeCurrent) : 'Mới'),
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 10.5,

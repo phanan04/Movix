@@ -173,22 +173,24 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           // Settings Items
-          _buildSettingsTile(
-            icon: Icons.person_outline_rounded,
-            title: 'Chỉnh sửa hồ sơ',
-            subtitle: 'Đổi tên hiển thị và ảnh đại diện',
-            onTap: () {
-              if (UserStorage().currentUserNotifier.value == null) {
-                AppToast.show(context, 'Vui lòng đăng nhập để chỉnh sửa hồ sơ', icon: Icons.lock_outline_rounded);
-                return;
-              }
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const EditProfileScreen()));
+          ValueListenableBuilder(
+            valueListenable: UserStorage().currentUserNotifier,
+            builder: (context, user, _) {
+              if (user == null) return const SizedBox.shrink();
+              return _buildSettingsTile(
+                icon: Icons.person_outline_rounded,
+                title: 'Chỉnh sửa hồ sơ',
+                subtitle: 'Đổi tên hiển thị và ảnh đại diện',
+                onTap: () {
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => const EditProfileScreen()));
+                },
+              );
             },
           ),
           _buildSettingsTile(
             icon: Icons.security_rounded,
             title: 'Bảo mật & Dữ liệu',
-            subtitle: 'Đổi mật khẩu và quản lý dữ liệu xem phim',
+            subtitle: 'Quản lý tài khoản và dữ liệu xem phim',
             onTap: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const SecurityScreen()));
             },
@@ -290,7 +292,7 @@ class ProfileScreen extends StatelessWidget {
       title: Text(
         title,
         style: TextStyle(
-          color: isDestructive ? AppColors.primary : AppColors.textPrimary,
+          color: isDestructive ? AppColors.primaryLight : AppColors.textPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
@@ -341,7 +343,7 @@ class ProfileScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                color: AppColors.primaryLight,
               ),
             ),
             const SizedBox(height: 12),

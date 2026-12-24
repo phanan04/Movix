@@ -161,10 +161,10 @@ jobs:
             ---
 
             ### ✨ Những điểm mới trong bản ${{ steps.version_info.outputs.tag_name }}:
-            - Sửa lỗi dọn cache làm mất dữ liệu, lỗi vị trí phát khi đổi tập hoặc máy chủ, lỗi hủy tải bản cập nhật.
-            - Đăng nhập qua Firebase, đồng bộ không còn hiện lại phim đã xóa, dùng được không cần đăng nhập.
-            - Báo lỗi video kèm nút thử lại, giữ màn hình sáng khi xem, sửa tìm kiếm.
-            - Ẩn các tính năng chưa hoạt động.
+            - Nút "Xem ngay" phát phim luôn.
+            - Sửa nội dung màn thông báo, bỏ nút "Thích" không lưu và các nút trùng.
+            - Chữ dễ đọc hơn, nhãn "Phim lẻ" / "Phim bộ" tiếng Việt, sửa bố cục trên màn hình nhỏ.
+            - Ẩn các mục cần tài khoản khi chưa đăng nhập.
           draft: false
           prerelease: false
           generate_release_notes: false

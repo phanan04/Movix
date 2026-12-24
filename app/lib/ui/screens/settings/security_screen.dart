@@ -61,7 +61,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                         ),
                         child: Text(
                           errorText!,
-                          style: const TextStyle(color: AppColors.primary, fontSize: 12.5),
+                          style: const TextStyle(color: AppColors.primaryLight, fontSize: 12.5),
                         ),
                       ),
                     ],
@@ -245,22 +245,24 @@ class _SecurityScreenState extends State<SecurityScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'Tài khoản & Xác thực',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+          if (_userStorage.currentUserNotifier.value != null) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Tài khoản & Xác thực',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+              ),
             ),
-          ),
-          _buildActionTile(
-            title: 'Đổi mật khẩu tài khoản',
-            subtitle: 'Xác minh mật khẩu cũ và tạo mật khẩu mới an toàn',
-            icon: Icons.lock_outline_rounded,
-            onTap: _showChangePasswordDialog,
-          ),
-          const SizedBox(height: 12),
-          const Divider(color: AppColors.border, height: 1),
-          const SizedBox(height: 8),
+            _buildActionTile(
+              title: 'Đổi mật khẩu tài khoản',
+              subtitle: 'Xác minh mật khẩu cũ và tạo mật khẩu mới an toàn',
+              icon: Icons.lock_outline_rounded,
+              onTap: _showChangePasswordDialog,
+            ),
+            const SizedBox(height: 12),
+            const Divider(color: AppColors.border, height: 1),
+            const SizedBox(height: 8),
+          ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -310,7 +312,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 14,
-          color: isDestructive ? AppColors.primary : AppColors.textPrimary,
+          color: isDestructive ? AppColors.primaryLight : AppColors.textPrimary,
         ),
       ),
       subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),

@@ -158,7 +158,7 @@ extension _PlayerEpisodeDrawer on _PlayerScreenState {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: isPlayingThis ? AppColors.primary : AppColors.textPrimary,
+                                      color: isPlayingThis ? AppColors.primaryLight : AppColors.textPrimary,
                                       fontSize: 13.5,
                                       fontWeight: isPlayingThis ? FontWeight.bold : FontWeight.w500,
                                     ),

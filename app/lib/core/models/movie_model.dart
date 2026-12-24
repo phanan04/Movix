@@ -26,6 +26,21 @@ class MovieCategoryItem {
   };
 }
 
+/// Nhãn loại phim cho người xem, thay cho mã 'Full' / 'Series' của nguồn
+String movieKindLabel(String raw) {
+  switch (raw.trim().toLowerCase()) {
+    case 'full':
+      return 'Phim lẻ';
+    case 'series':
+      return 'Phim bộ';
+    default:
+      return raw;
+  }
+}
+
+/// Phim lẻ chỉ có một "tập" tên Full
+bool isFullEpisode(String name) => name.trim().toLowerCase().replaceFirst('tập ', '') == 'full';
+
 class EpisodeItem {
   final String name;
   final String slug;

@@ -322,7 +322,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     child: const Text(
                       'Đăng nhập ngay',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primaryLight,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),

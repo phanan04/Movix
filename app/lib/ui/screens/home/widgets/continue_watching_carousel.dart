@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/models/movie_model.dart';
 import '../../../../core/cache/user_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../widgets/cached_poster_image.dart';
@@ -170,8 +171,8 @@ class ContinueWatchingCarousel extends StatelessWidget {
                           // Episode & Remaining time
                           Text(
                             remainingMins > 0
-                                ? '${item.episodeName} • Còn $remainingMins phút'
-                                : '${item.episodeName} • Đã xem xong',
+                                ? '${isFullEpisode(item.episodeName) ? 'Phim lẻ' : item.episodeName} • Còn $remainingMins phút'
+                                : '${isFullEpisode(item.episodeName) ? 'Phim lẻ' : item.episodeName} • Đã xem xong',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

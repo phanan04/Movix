@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/models/movie_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../providers/movie_providers.dart';
 import '../../widgets/cached_poster_image.dart';
@@ -57,26 +58,12 @@ class NotificationScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
               children: [
-                _buildSectionHeader('Hôm nay (Tập phim mới cập nhật)'),
-                ...todayList.map((m) => _buildNotificationCard(
-                      context,
-                      movie: m,
-                      title: 'Tập mới: ${m.name}',
-                      body: '${m.originName.isNotEmpty ? m.originName : m.name} vừa có bản ${m.quality} (${m.episodeCurrent}). Xem ngay!',
-                      time: '${m.year}',
-                      isUnread: true,
-                    )),
+                _buildSectionHeader('Mới cập nhật'),
+                ...todayList.map((m) => _buildNotificationCard(context, movie: m)),
                 if (earlierList.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  _buildSectionHeader('Các phim cập nhật trước đó'),
-                  ...earlierList.map((m) => _buildNotificationCard(
-                        context,
-                        movie: m,
-                        title: m.name,
-                        body: 'Trạng thái: ${m.episodeCurrent} - ${m.quality} ${m.lang}',
-                        time: '${m.year}',
-                        isUnread: false,
-                      )),
+                  _buildSectionHeader('Trước đó'),
+                  ...earlierList.map((m) => _buildNotificationCard(context, movie: m)),
                 ],
               ],
             ),
@@ -100,14 +87,11 @@ class NotificationScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotificationCard(
-    BuildContext context, {
-    required dynamic movie,
-    required String title,
-    required String body,
-    required String time,
-    required bool isUnread,
-  }) {
+  Widget _buildNotificationCard(BuildContext context, {required MovieItem movie}) {
+    final details = [
+      movieKindLabel(movie.episodeCurrent),
+      if (movie.year > 0) '${movie.year}',
+    ].where((t) => t.isNotEmpty).join(' • ');
     return InkWell(
       onTap: () {
         Navigator.push(
@@ -122,10 +106,10 @@ class NotificationScreen extends ConsumerWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isUnread ? AppColors.surfaceLight : AppColors.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isUnread ? AppColors.primary.withValues(alpha: 0.3) : AppColors.border,
+            color: AppColors.border,
             width: 0.8,
           ),
         ),
@@ -149,52 +133,23 @@ class NotificationScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      if (isUnread)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(left: 6),
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
                   Text(
-                    body,
+                    movie.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
                   ),
+                  if (movie.originName.isNotEmpty && movie.originName != movie.name) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      movie.originName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
                   const SizedBox(height: 6),
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
+                  Text(details, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                 ],
               ),
             ),

@@ -146,7 +146,7 @@ extension _PlayerPopovers on _PlayerScreenState {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: isSelected ? AppColors.primary : Colors.white,
+                                                color: isSelected ? AppColors.primaryLight : Colors.white,
                                                 fontSize: 12.5,
                                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                                               ),
@@ -176,7 +176,7 @@ extension _PlayerPopovers on _PlayerScreenState {
                                               ),
                                               child: const Text(
                                                 'KKPhim',
-                                                style: TextStyle(color: AppColors.primary, fontSize: 8.5, fontWeight: FontWeight.bold),
+                                                style: TextStyle(color: AppColors.primaryLight, fontSize: 8.5, fontWeight: FontWeight.bold),
                                               ),
                                             ),
                                         ],

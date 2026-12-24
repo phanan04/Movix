@@ -136,7 +136,7 @@ class _TypeOtpScreenState extends State<TypeOtpScreen> {
                   onTap: _startTimer,
                   child: const Text(
                     'Gửi lại mã ngay',
-                    style: TextStyle(fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 14, color: AppColors.primaryLight, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],

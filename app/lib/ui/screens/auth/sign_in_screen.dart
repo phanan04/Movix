@@ -236,7 +236,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     },
                     child: const Text(
                       'Quên mật khẩu?',
-                      style: TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.primaryLight, fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -321,7 +321,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: const Text(
                       'Đăng ký ngay',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primaryLight,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),

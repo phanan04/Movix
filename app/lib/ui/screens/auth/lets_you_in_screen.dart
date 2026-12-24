@@ -151,7 +151,7 @@ class LetsYouInScreen extends StatelessWidget {
                     child: const Text(
                       'Đăng ký ngay',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primaryLight,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),

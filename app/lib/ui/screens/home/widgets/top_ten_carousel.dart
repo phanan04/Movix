@@ -75,15 +75,21 @@ class TopTenCarousel extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Expanded(
+                child: Text(
                 'Top 10 Phim Trong Tuần',
-                style: TextStyle(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                   letterSpacing: -0.3,
                 ),
               ),
+              ),
+              const SizedBox(width: 8),
+
               if (!isWide && onSeeAll != null)
                 GestureDetector(
                   onTap: onSeeAll,
@@ -92,7 +98,7 @@ class TopTenCarousel extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                      color: AppColors.primaryLight,
                     ),
                   ),
                 ),
@@ -200,7 +206,7 @@ class TopTenCarousel extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          movie.episodeCurrent.isNotEmpty ? movie.episodeCurrent : '${movie.year}',
+                          movie.episodeCurrent.isNotEmpty ? movieKindLabel(movie.episodeCurrent) : '${movie.year}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: AppColors.textSecondary,

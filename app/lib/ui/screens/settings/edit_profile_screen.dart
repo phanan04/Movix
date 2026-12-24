@@ -169,7 +169,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: _showAvatarPicker,
-                child: const Text('Đổi ảnh đại diện', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                child: const Text('Đổi ảnh đại diện', style: TextStyle(color: AppColors.primaryLight, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 20),
 

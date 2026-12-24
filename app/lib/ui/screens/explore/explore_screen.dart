@@ -504,9 +504,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               onChanged: _onSearchChanged,
                               style: const TextStyle(color: Colors.white, fontSize: 14),
                               decoration: InputDecoration(
-                                hintText: sourceMode == AppSourceMode.tmdb
-                                    ? 'Tìm kiếm bom tấn TMDb (tiếng Anh, tiếng Việt)...'
-                                    : 'Tìm kiếm tên phim (tiếng Việt, tiếng Anh)...',
+                                hintText: 'Tìm phim…',
                                 hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
                                 border: InputBorder.none,
                                 isDense: true,

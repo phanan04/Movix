@@ -37,6 +37,8 @@ class MovieDetailScreen extends ConsumerStatefulWidget {
   final String? tmdbMediaType;
   final MovieItem? previewMovie;
   final String? heroTag;
+  /// Vào thẳng trình phát khi tải xong (nút "Xem ngay")
+  final bool autoPlay;
 
   const MovieDetailScreen({
     super.key,
@@ -45,6 +47,7 @@ class MovieDetailScreen extends ConsumerStatefulWidget {
     this.tmdbMediaType,
     this.previewMovie,
     this.heroTag,
+    this.autoPlay = false,
   });
 
   @override
@@ -54,11 +57,11 @@ class MovieDetailScreen extends ConsumerStatefulWidget {
 class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   final UserStorage _userStorage = UserStorage();
   int _selectedServerIndex = 0;
+  bool _autoPlayDone = false;
   int _selectedChunkIndex = 0;
   bool _isDescriptionExpanded = false;
   DetailViewMode _viewMode = DetailViewMode.overview;
   int _focusedEpisodeIndex = 0;
-  bool _isLiked = false;
   bool? _userSetEpisodeGridMode;
   int _selectedMobileFeedbackTab = 0;
 
@@ -149,6 +152,27 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
       }
     }
 
+    if (widget.autoPlay && !_autoPlayDone && episodes.isNotEmpty) {
+      _autoPlayDone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final ep = episodes.firstWhere((e) => e.slug == progress?.episodeSlug, orElse: () => episodes.first);
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => PlayerScreen(
+              movie: movie,
+              episode: ep,
+              allEpisodes: episodes,
+              initialPositionSeconds: progress?.positionSeconds ?? 0,
+            ),
+          ),
+        ).then((_) {
+          if (mounted) setState(() {});
+        });
+      });
+    }
+
     final isTabletLandscape = MediaQuery.of(context).size.width >= 600;
     if (isTabletLandscape) {
       return _buildTabletLandscapeContent(movie, movieItem, episodes, progress);
@@ -164,7 +188,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
-        // 1. Collapsing Backdrop Header with Back & Bookmark
+        // 1. Collapsing Backdrop Header with Back
         SliverAppBar(
           expandedHeight: 320,
           pinned: true,
@@ -181,46 +205,6 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
             ),
             onPressed: () => Navigator.pop(context),
           ),
-          actions: [
-            ValueListenableBuilder<List<MovieItem>>(
-              valueListenable: _userStorage.myListNotifier,
-              builder: (context, _, __) {
-                final inList = _userStorage.isInMyList(movie.slug, tmdbId: movie.tmdbId);
-                return IconButton(
-                  icon: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      shape: BoxShape.circle,
-                    ),
-                    child: PopIconSwitch(
-                      child: Icon(
-                        inList ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                        key: ValueKey(inList),
-                        color: inList ? AppColors.primary : Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  onPressed: () {
-                    _userStorage.toggleMyList(movieItem);
-                  },
-                );
-              },
-            ),
-            IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.share_outlined, color: Colors.white, size: 20),
-              ),
-              onPressed: () => _shareMovie(movie),
-            ),
-            const SizedBox(width: 8),
-          ],
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.parallax,
             background: Stack(
@@ -465,6 +449,8 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     label: Text(
                       episodes.isEmpty
                           ? 'Chưa có nguồn phát'
+                          : isFullEpisode(episodes.first.name)
+                          ? ((progress?.positionSeconds ?? 0) > 10 ? 'Tiếp tục xem' : 'Xem phim')
                           : (progress != null
                               ? (progress.positionSeconds > 10
                                   ? 'Tiếp tục xem: ${progress.episodeName.isNotEmpty ? progress.episodeName : "Tập ${progress.episodeSlug}"}'
@@ -486,7 +472,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Mobile Action Bar: Danh sách, Thích, Chia sẻ
+                // Mobile Action Bar: Danh sách, Chia sẻ
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -500,15 +486,6 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                           color: inList ? AppColors.primary : AppColors.textPrimary,
                           onTap: () => _userStorage.toggleMyList(movieItem),
                         );
-                      },
-                    ),
-                    _buildMobileActionItem(
-                      icon: _isLiked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                      label: 'Thích',
-                      color: _isLiked ? AppColors.primary : AppColors.textPrimary,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _isLiked = !_isLiked);
                       },
                     ),
                     _buildMobileActionItem(
@@ -552,7 +529,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     child: Text(
                       _isDescriptionExpanded ? 'Thu gọn' : 'Xem thêm',
                       style: const TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primaryLight,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),

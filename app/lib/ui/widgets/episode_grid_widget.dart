@@ -27,6 +27,7 @@ class _EpisodeGridWidgetState extends State<EpisodeGridWidget> {
   static const int _chunkSize = 30;
 
   String _formatEpisodeName(String name) {
+    if (isFullEpisode(name)) return 'Trọn phim';
     final clean = name.trim();
     if (clean.toLowerCase().startsWith('tập')) {
       final numPart = clean.replaceAll(RegExp(r'[^0-9]'), '');

@@ -96,7 +96,7 @@ class MovieCard extends StatelessWidget {
               // Episode or subtitle
               Text(
                 movie.episodeCurrent.isNotEmpty
-                    ? movie.episodeCurrent
+                    ? movieKindLabel(movie.episodeCurrent)
                     : (movie.categoryNames.isNotEmpty ? movie.categoryNames.first : movie.originName),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -191,7 +191,7 @@ class GridMovieCard extends StatelessWidget {
             // Subtitle
             Text(
               movie.episodeCurrent.isNotEmpty
-                  ? movie.episodeCurrent
+                  ? movieKindLabel(movie.episodeCurrent)
                   : (movie.categoryNames.isNotEmpty ? movie.categoryNames.first : '${movie.year}'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

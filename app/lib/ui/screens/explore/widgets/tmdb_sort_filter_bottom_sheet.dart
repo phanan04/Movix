@@ -245,7 +245,7 @@ class _TmdbSortFilterBottomSheetState extends State<TmdbSortFilterBottomSheet> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                            color: AppColors.primaryLight,
                           ),
                         ),
                       ),

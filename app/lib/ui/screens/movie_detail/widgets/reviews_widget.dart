@@ -211,7 +211,7 @@ class _MovieReviewsWidgetState extends ConsumerState<MovieReviewsWidget> {
                       child: Text(
                         isExpanded ? 'Thu gọn' : 'Đọc toàn bộ bài đánh giá',
                         style: const TextStyle(
-                          color: AppColors.primary,
+                          color: AppColors.primaryLight,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),

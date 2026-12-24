@@ -135,7 +135,7 @@ extension _DetailExtras on _MovieDetailScreenState {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            item.episodeCurrent.isNotEmpty ? item.episodeCurrent : '${item.year}',
+                            item.episodeCurrent.isNotEmpty ? movieKindLabel(item.episodeCurrent) : '${item.year}',
                             style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                           ),
                         ],
@@ -269,7 +269,7 @@ extension _DetailExtras on _MovieDetailScreenState {
     );
   }
 
-  /// Nút hành động trên màn hình mobile dọc (Danh sách, Thích, Chia sẻ)
+  /// Nút hành động trên màn hình mobile dọc (Danh sách, Chia sẻ)
   Widget _buildMobileActionItem({
     required IconData icon,
     required String label,
@@ -291,7 +291,7 @@ extension _DetailExtras on _MovieDetailScreenState {
             Text(
               label,
               style: TextStyle(
-                color: color == AppColors.primary ? AppColors.primary : AppColors.textSecondary,
+                color: color == AppColors.primary ? AppColors.primaryLight : AppColors.textSecondary,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),

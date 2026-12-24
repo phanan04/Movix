@@ -335,7 +335,7 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
           constraints: const BoxConstraints(maxWidth: 440),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1116).withValues(alpha: 0.82),
+            color: const Color(0xFF0F1116).withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(36),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.14),
@@ -402,10 +402,10 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 11,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                             color: isSelected
-                                ? AppColors.primary
+                                ? AppColors.primaryLight
                                 : Colors.white.withValues(alpha: 0.55),
                             letterSpacing: -0.2,
                             height: 1.1,

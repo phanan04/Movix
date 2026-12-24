@@ -36,7 +36,7 @@ class SetFingerprintScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: AppColors.primaryLight,
                   ),
                 ),
                 const SizedBox(height: 10),

@@ -74,10 +74,15 @@ class MovieCarouselSection extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: AppTypography.sectionTitle,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sectionTitle,
+                ),
               ),
+              const SizedBox(width: 8),
               if (!isWide && onSeeAll != null)
                 GestureDetector(
                   onTap: onSeeAll,
@@ -86,7 +91,7 @@ class MovieCarouselSection extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                      color: AppColors.primaryLight,
                     ),
                   ),
                 ),

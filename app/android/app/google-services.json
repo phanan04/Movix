@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "453442498600-bhfldfq60ji8oi1tlt6kaidephcel9gv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.twophim.movix.movix",
+            "certificate_hash": "48a604b5f4c342a32c2295436c66e666ddbdb5e8"
+          }
+        },
+        {
+          "client_id": "453442498600-vbh1vul3mghmivc80cik05b905gasoe6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.twophim.movix.movix",
+            "certificate_hash": "3e837dce45f3dd6e83c4a6546fcdd0cef2929f2f"
+          }
+        },
+        {
           "client_id": "453442498600-vg7eijnbh2mtultb4uo92cn1mektab7c.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +45,13 @@
             {
               "client_id": "453442498600-vg7eijnbh2mtultb4uo92cn1mektab7c.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "453442498600-q0j5biup1e99knncbeaa6orra42ov337.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.twophim.movix.movix"
+              }
             }
           ]
         }

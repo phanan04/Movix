@@ -34,42 +34,25 @@ android {
         keystoreProperties.load(FileInputStream(keystorePropertiesFile))
     }
 
-    signingConfigs {
-        create("release") {
-            val rawPath = keystoreProperties.getProperty("storeFile") ?: "keystore/movix.jks"
-            val keystoreFile = if (file(rawPath).exists()) {
-                file(rawPath)
-            } else if (file("keystore/movix.jks").exists()) {
-                file("keystore/movix.jks")
-            } else {
-                rootProject.file("app/keystore/movix.jks")
-            }
+    // Khóa ký chỉ lấy theo key.properties (không nằm trong git)
+    val releaseStoreFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+    val hasReleaseKey = releaseStoreFile?.exists() == true
 
-            if (keystoreFile.exists()) {
-                keyAlias = keystoreProperties.getProperty("keyAlias") ?: "movix"
-                keyPassword = keystoreProperties.getProperty("keyPassword") ?: "movix123456"
-                storeFile = keystoreFile
-                storePassword = keystoreProperties.getProperty("storePassword") ?: "movix123456"
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
             }
         }
     }
 
     buildTypes {
         release {
-            val rawPath = keystoreProperties.getProperty("storeFile") ?: "keystore/movix.jks"
-            val keystoreFile = if (file(rawPath).exists()) {
-                file(rawPath)
-            } else if (file("keystore/movix.jks").exists()) {
-                file("keystore/movix.jks")
-            } else {
-                rootProject.file("app/keystore/movix.jks")
-            }
-
-            if (keystoreFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            } else {
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            // Máy không có khóa thì ký bằng khóa debug để vẫn build thử được
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }

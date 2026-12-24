@@ -44,35 +44,39 @@ jobs:
           mkdir -p app/android
           echo "flutter.sdk=$FLUTTER_ROOT" > app/android/local.properties
 
+      # Khóa ký chỉ nằm trong GitHub Secrets. Thiếu secret thì dừng, không tự sinh khóa:
+      # APK ký khác khóa sẽ không cài đè được lên bản cũ.
       - name: Configure Android Signing & Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p app/android/app/keystore
-          mkdir -p app/android/keystore
-          if [ ! -f app/android/app/keystore/movix.jks ] || ! keytool -list -keystore app/android/app/keystore/movix.jks -storepass movix123456 -alias movix > /dev/null 2>&1; then
-            echo "Generating valid release keystore with alias movix..."
-            rm -f app/android/app/keystore/movix.jks
-            keytool -genkeypair -v \
-              -keystore app/android/app/keystore/movix.jks \
-              -storepass movix123456 \
-              -alias movix \
-              -keypass movix123456 \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Movix, OU=TwoPhim, O=Movix, C=VN" \
-              -storetype PKCS12
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Chưa đặt secret ANDROID_KEYSTORE_BASE64 và ANDROID_KEYSTORE_PASSWORD"
+            exit 1
           fi
-          cp -f app/android/app/keystore/movix.jks app/android/keystore/movix.jks
-          cat << 'EOF' > app/android/key.properties
-          storePassword=movix123456
-          keyPassword=movix123456
-          keyAlias=movix
-          storeFile=keystore/movix.jks
-          EOF
+          STORE="$GITHUB_WORKSPACE/app/android/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$STORE"
+          keytool -list -keystore "$STORE" -storepass "$KEYSTORE_PASSWORD" -alias movix > /dev/null
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=movix"
+            echo "storeFile=$STORE"
+          } > app/android/key.properties
 
       - name: Get Dependencies
         working-directory: app
         run: flutter pub get
+
+      # Không phát hành nếu mã nguồn có lỗi hoặc test hỏng
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+
+      - name: Test
+        working-directory: app
+        run: flutter test
 
       - name: Build APK Release
         working-directory: app
@@ -149,15 +153,18 @@ jobs:
             
             ---
             
-            ### ✨ Những điểm mới & Cải tiến trong bản ${{ steps.version_info.outputs.tag_name }}:
-            - **Thanh điều hướng nổi dạng viên thuốc (Floating Pill Bottom Bar)**: Thiết kế capsule lơ lửng phong cách iOS hiện đại với hiệu ứng kính mờ (Liquid Frosted Glass), active pill phát sáng và phản hồi rung xúc giác.
-            - **Top Bar trong suốt đè lên Hero Banner (Mobile)**: Thanh tiêu đề trên mobile tràn viền hoàn toàn trong suốt đè lên ảnh nền Hero sắc nét kèm nút tìm kiếm và thông báo hình tròn kính mờ.
-            - **Rail điều hướng trong suốt Tablet / Desktop**: Thanh rail bên trái chỉ icon lơ lửng trên ảnh nền Hero Banner, tối đa hóa không gian trải nghiệm phim.
-            - **Chọn nhiều mục trong Danh sách & Lịch sử (Multi-select)**: Nhấn giữ để kích hoạt chế độ chọn 1, nhiều hoặc tất cả, xóa hàng loạt và tự động đồng bộ đám mây.
-            - **Hiệu ứng & Tối ưu UX/UI toàn diện**: Skeleton shimmer, ảnh fade-in mượt, hiệu ứng nhấn co giãn (Press Scale 0.96), chuyển tab mượt mà, Hero transitions poster sang chi tiết.
-            - **Chuẩn hóa Design System**: Đồng bộ màu đỏ thương hiệu Movix Red `#E50914`, kiểu chữ `Be Vietnam Pro` và loại bỏ hoàn toàn các màu không khớp chuẩn.
-            - **Tối ưu hiệu năng & Bộ nhớ**: Tối ưu bộ nhớ đệm hình ảnh (memCache), giải phóng providers tự động (autoDispose), giảm tải CPU trình phát video.
-            - **Chuyển đổi nguồn dữ liệu TMDb / KKPhim**: Chuyển đổi linh hoạt giữa kho phim Quốc tế TMDb và kho phim Vietsub KKPhim ngay tại Logo với giao diện tối giản.
+            ### ⚠️ Đang dùng bản 1.1.6 trở về trước: phải gỡ app rồi cài lại
+            Khóa ký đã được thay mới nên bản này **không cài đè được** lên bản cũ. Dữ liệu trên máy sẽ mất khi gỡ.
+            - Đã đăng nhập bằng tài khoản đám mây: đăng nhập lại để lấy danh sách và lịch sử.
+            - Tài khoản chỉ lưu trên máy (chưa từng đồng bộ): danh sách và lịch sử sẽ mất.
+
+            ---
+
+            ### ✨ Những điểm mới trong bản ${{ steps.version_info.outputs.tag_name }}:
+            - Sửa lỗi dọn cache làm mất dữ liệu, lỗi vị trí phát khi đổi tập hoặc máy chủ, lỗi hủy tải bản cập nhật.
+            - Đăng nhập qua Firebase, đồng bộ không còn hiện lại phim đã xóa, dùng được không cần đăng nhập.
+            - Báo lỗi video kèm nút thử lại, giữ màn hình sáng khi xem, sửa tìm kiếm.
+            - Ẩn các tính năng chưa hoạt động.
           draft: false
           prerelease: false
           generate_release_notes: false

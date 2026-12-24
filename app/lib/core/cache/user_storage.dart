@@ -171,17 +171,58 @@ class UserStorage {
   final ValueNotifier<List<WatchProgress>> historyNotifier = ValueNotifier([]);
   final ValueNotifier<List<UserCommentItem>> commentsNotifier = ValueNotifier([]);
 
-  StreamSubscription<DocumentSnapshot>? _cloudSyncSub;
-  bool _hasCompletedInitialSync = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _cloudSyncSub;
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
+    // Bản cũ lưu mật khẩu dạng chữ thường trên máy, xóa bỏ
+    await _prefs!.remove('app_registered_accounts');
     _loadUser();
+    await _verifySession();
+    final user = currentUserNotifier.value;
+    if (user != null) await _adoptLocalData(user);
     _loadMyList();
     _loadHistory();
     _loadComments();
-    if (currentUserNotifier.value != null) {
-      _startCloudSync(currentUserNotifier.value!.id);
+    if (user != null) _startCloudSync(currentUserNotifier.value!.id);
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _stopCloudSync();
+    _prefs = null;
+    currentUserNotifier.value = null;
+    myListNotifier.value = [];
+    historyNotifier.value = [];
+  }
+
+  /// Phiên đã lưu phải khớp với Firebase Auth. Tài khoản chỉ có trên máy (bản cũ)
+  /// được chuyển thành khách, giữ nguyên danh sách và lịch sử.
+  Future<void> _verifySession() async {
+    final user = currentUserNotifier.value;
+    if (user == null) return;
+    User? firebaseUser;
+    try {
+      firebaseUser = await FirebaseAuth.instance.authStateChanges().first.timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Không kiểm tra được phiên đăng nhập, giữ nguyên: $e');
+      return;
+    }
+    if (firebaseUser == null) {
+      await _moveData(from: _legacyPrefix(user), to: 'guest');
+      currentUserNotifier.value = null;
+      await _prefs!.remove('user_profile');
+      await _prefs!.setBool('guest_mode', true);
+    } else if (firebaseUser.uid != user.id) {
+      final fixed = UserModel(
+        id: firebaseUser.uid,
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        authProvider: user.authProvider,
+      );
+      currentUserNotifier.value = fixed;
+      await _prefs!.setString('user_profile', jsonEncode(fixed.toJson()));
     }
   }
 
@@ -190,52 +231,114 @@ class UserStorage {
     return _prefs!;
   }
 
+  // --- GUEST ---
+  bool get isGuestMode => _prefs?.getBool('guest_mode') ?? false;
+
+  Future<void> enterAsGuest() async {
+    final p = await _ensurePrefs();
+    await p.setBool('guest_mode', true);
+    _loadMyList();
+    _loadHistory();
+  }
+
   // --- SCOPED STORAGE KEYS (Data Isolation per User) ---
-  String _getMyListKey() {
-    final user = currentUserNotifier.value;
-    if (user == null) return 'guest_my_list';
+  String _prefixFor(UserModel? user) => user == null ? 'guest' : 'u_${user.id}';
+
+  /// Tiền tố theo email mà bản cũ đã dùng
+  String _legacyPrefix(UserModel user) {
     final clean = (user.email.isNotEmpty ? user.email : user.id).toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
-    return 'user_${clean}_my_list';
+    return 'user_$clean';
   }
 
-  String _getHistoryKey() {
-    final user = currentUserNotifier.value;
-    if (user == null) return 'guest_history';
-    final clean = (user.email.isNotEmpty ? user.email : user.id).toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
-    return 'user_${clean}_history';
-  }
+  String _getMyListKey() => '${_prefixFor(currentUserNotifier.value)}_my_list';
 
-  void _switchUserDataContext(UserModel? user) {
-    if (user == null) {
-      myListNotifier.value = [];
-      historyNotifier.value = [];
-    } else {
-      _loadMyList();
-      _loadHistory();
+  String _getHistoryKey() => '${_prefixFor(currentUserNotifier.value)}_history';
+
+  List<T> _decodeList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+    final raw = _prefs?.getString(key);
+    if (raw == null) return <T>[];
+    try {
+      return (jsonDecode(raw) as List).map((e) => fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    } catch (e) {
+      debugPrint('Error loading $key: $e');
+      return <T>[];
     }
   }
 
+  /// Gộp dữ liệu từ tiền tố [from] sang [to] rồi xóa bản cũ. Trả về true nếu có dữ liệu.
+  Future<bool> _moveData({required String from, required String to}) async {
+    final p = await _ensurePrefs();
+    var moved = false;
+    if (p.containsKey('${from}_my_list')) {
+      final merged = mergeMyList(
+        _decodeList('${from}_my_list', MovieItem.fromJson),
+        _decodeList('${to}_my_list', MovieItem.fromJson),
+      );
+      await p.setString('${to}_my_list', jsonEncode(merged.map((e) => e.toJson()).toList()));
+      await p.remove('${from}_my_list');
+      moved = true;
+    }
+    if (p.containsKey('${from}_history')) {
+      final merged = mergeHistory(
+        _decodeList('${from}_history', WatchProgress.fromJson),
+        _decodeList('${to}_history', WatchProgress.fromJson),
+      );
+      await p.setString('${to}_history', jsonEncode(merged.map((e) => e.toJson()).toList()));
+      await p.remove('${from}_history');
+      moved = true;
+    }
+    return moved;
+  }
+
+  /// Đưa dữ liệu kiểu cũ và dữ liệu lúc dùng khách vào tài khoản.
+  Future<void> _adoptLocalData(UserModel user) async {
+    final to = _prefixFor(user);
+    var moved = await _moveData(from: _legacyPrefix(user), to: to);
+    // Khóa 'user_my_list', 'user_history' của bản cũ hơn nữa
+    moved = await _moveData(from: 'user', to: to) || moved;
+    moved = await _moveData(from: 'guest', to: to) || moved;
+    // Có dữ liệu mới gộp vào: lần đồng bộ tới phải hợp nhất, không để cloud ghi đè
+    if (moved) await _prefs!.remove('synced_${user.id}');
+  }
+
+  // --- MERGE ---
+  static List<MovieItem> mergeMyList(List<MovieItem> local, List<MovieItem> cloud) {
+    final result = <MovieItem>[...cloud];
+    for (final m in local) {
+      final exists = result.any((r) => (m.tmdbId != null && r.tmdbId != null) ? r.tmdbId == m.tmdbId : r.slug == m.slug);
+      if (!exists) result.add(m);
+    }
+    return result;
+  }
+
+  static List<WatchProgress> mergeHistory(List<WatchProgress> local, List<WatchProgress> cloud) {
+    final map = <String, WatchProgress>{};
+    for (final h in [...local, ...cloud]) {
+      final old = map[h.movieSlug];
+      if (old == null || h.updatedAt.isAfter(old.updatedAt)) map[h.movieSlug] = h;
+    }
+    final result = map.values.toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return result.length > 50 ? result.sublist(0, 50) : result;
+  }
+
   // --- CLOUD FIRESTORE SYNCHRONIZATION (Cross-Device Real-Time Sync) ---
-  Future<void> _startCloudSync(String userId) async {
+  // Máy và cloud chỉ được hợp nhất một lần cho mỗi tài khoản (cờ 'synced_<uid>').
+  // Sau đó cloud là chuẩn, nên mục đã xóa ở máy khác không sống lại. Thay đổi
+  // lúc mất mạng do Firestore tự xếp hàng và gửi sau.
+  bool _isSynced(String userId) => _prefs?.getBool('synced_$userId') ?? false;
+
+  void _startCloudSync(String userId) {
     _cloudSyncSub?.cancel();
-    _hasCompletedInitialSync = false;
+    _cloudSyncSub = null;
     if (userId.isEmpty) return;
-
     try {
-      // 1. Initial Pull & Merge from Cloud
-      await _pullFromCloud(userId);
-      _hasCompletedInitialSync = true;
-
-      // 2. Real-time sync listener across devices
       _cloudSyncSub = FirebaseFirestore.instance
           .collection('users')
           .doc(userId)
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
-        if (!snapshot.exists || snapshot.data() == null) return;
         if (snapshot.metadata.hasPendingWrites) return;
-        final data = snapshot.data() as Map<String, dynamic>;
-        _applyCloudData(data, isInitialPull: !_hasCompletedInitialSync);
+        _applyCloudData(userId, snapshot.data(), isFromCache: snapshot.metadata.isFromCache);
       }, onError: (e) {
         debugPrint('Firestore real-time sync note: $e');
       });
@@ -247,84 +350,49 @@ class UserStorage {
   void _stopCloudSync() {
     _cloudSyncSub?.cancel();
     _cloudSyncSub = null;
-    _hasCompletedInitialSync = false;
   }
 
   Future<void> refreshFromCloud() async {
-    await init();
     final user = currentUserNotifier.value;
-    if (user != null && user.id.isNotEmpty) {
-      await _pullFromCloud(user.id);
-    }
-  }
-
-  Future<void> _pullFromCloud(String userId) async {
+    if (user == null) return;
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(userId).get();
-      if (doc.exists && doc.data() != null) {
-        _applyCloudData(doc.data()!, isInitialPull: !_hasCompletedInitialSync);
-      } else {
-        // First time on cloud: Push current local data up
-        await _pushAllToCloud(userId);
-      }
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.id)
+          .get(const GetOptions(source: Source.server));
+      _applyCloudData(user.id, doc.data(), isFromCache: false);
     } catch (e) {
-      debugPrint('Firestore pull note: $e');
+      debugPrint('Firestore refresh note: $e');
     }
   }
 
-  void _applyCloudData(Map<String, dynamic> data, {bool isInitialPull = false}) {
+  void _applyCloudData(String userId, Map<String, dynamic>? data, {required bool isFromCache}) {
+    if (currentUserNotifier.value?.id != userId) return;
+    final synced = _isSynced(userId);
+    // Lần hợp nhất đầu phải dựa trên dữ liệu thật từ máy chủ
+    if (!synced && isFromCache) return;
     try {
-      // 1. Sync My List (chỉ gộp offline lúc mới mở app; các cập nhật real-time sau đó lấy theo Cloud để không hồi sinh phim đã xóa)
-      if (data.containsKey('myList') && data['myList'] is List) {
-        final cloudList = (data['myList'] as List)
+      if (data != null && data['myList'] is List) {
+        var result = (data['myList'] as List)
             .map((e) => MovieItem.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
-
-        final resultList = <MovieItem>[...cloudList];
-        if (isInitialPull) {
-          final seen = resultList.map((m) => m.slug).toSet();
-          for (final m in myListNotifier.value) {
-            if (seen.add(m.slug)) {
-              resultList.add(m);
-            }
-          }
-        }
-        myListNotifier.value = resultList;
-        final key = _getMyListKey();
-        _prefs?.setString(key, jsonEncode(resultList.map((e) => e.toJson()).toList()));
+        if (!synced) result = mergeMyList(myListNotifier.value, result);
+        myListNotifier.value = result;
+        _prefs?.setString(_getMyListKey(), jsonEncode(result.map((e) => e.toJson()).toList()));
       }
 
-      // 2. Sync Watch History
-      if (data.containsKey('history') && data['history'] is List) {
-        final cloudHistory = (data['history'] as List)
+      if (data != null && data['history'] is List) {
+        final cloud = (data['history'] as List)
             .map((e) => WatchProgress.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        final result = mergeHistory(synced ? const [] : historyNotifier.value, cloud);
+        historyNotifier.value = result;
+        _prefs?.setString(_getHistoryKey(), jsonEncode(result.map((e) => e.toJson()).toList()));
+      }
 
-        List<WatchProgress> resultHistory;
-        if (isInitialPull) {
-          final map = <String, WatchProgress>{};
-          for (final h in historyNotifier.value) {
-            map[h.movieSlug] = h;
-          }
-          for (final h in cloudHistory) {
-            if (!map.containsKey(h.movieSlug) || h.updatedAt.isAfter(map[h.movieSlug]!.updatedAt)) {
-              map[h.movieSlug] = h;
-            }
-          }
-          resultHistory = map.values.toList()
-            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-        } else {
-          resultHistory = cloudHistory
-            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-        }
-
-        if (resultHistory.length > 50) {
-          resultHistory.removeRange(50, resultHistory.length);
-        }
-
-        historyNotifier.value = resultHistory;
-        final key = _getHistoryKey();
-        _prefs?.setString(key, jsonEncode(resultHistory.map((e) => e.toJson()).toList()));
+      if (!synced) {
+        _prefs?.setBool('synced_$userId', true);
+        _pushAllToCloud(userId);
       }
     } catch (e) {
       debugPrint('Error applying cloud data: $e');
@@ -333,7 +401,8 @@ class UserStorage {
 
   Future<void> _pushMyListToCloud() async {
     final user = currentUserNotifier.value;
-    if (user == null || user.id.isEmpty) return;
+    // Chưa hợp nhất lần đầu thì chưa ghi, tránh đè dữ liệu trên cloud
+    if (user == null || !_isSynced(user.id)) return;
     try {
       await FirebaseFirestore.instance.collection('users').doc(user.id).set({
         'myList': myListNotifier.value.map((e) => e.toJson()).toList(),
@@ -346,7 +415,7 @@ class UserStorage {
 
   Future<void> _pushHistoryToCloud() async {
     final user = currentUserNotifier.value;
-    if (user == null || user.id.isEmpty) return;
+    if (user == null || !_isSynced(user.id)) return;
     try {
       await FirebaseFirestore.instance.collection('users').doc(user.id).set({
         'history': historyNotifier.value.map((e) => e.toJson()).toList(),
@@ -369,27 +438,6 @@ class UserStorage {
     }
   }
 
-  // --- LOCAL ACCOUNTS DATABASE (For verified offline / local fallback) ---
-  Map<String, dynamic> _getRegisteredAccounts() {
-    if (_prefs == null) return {};
-    final raw = _prefs!.getString('app_registered_accounts');
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-    } catch (e) {
-      debugPrint('Error decoding registered accounts: $e');
-    }
-    return {};
-  }
-
-  Future<void> _saveRegisteredAccounts(Map<String, dynamic> accounts) async {
-    final p = await _ensurePrefs();
-    await p.setString('app_registered_accounts', jsonEncode(accounts));
-  }
-
   // --- AUTHENTICATION & REGISTRATION ---
   void _loadUser() {
     if (_prefs == null) return;
@@ -405,212 +453,112 @@ class UserStorage {
 
   Future<void> _setActiveUser(UserModel user) async {
     final p = await _ensurePrefs();
+    await _adoptLocalData(user);
     currentUserNotifier.value = user;
     await p.setString('user_profile', jsonEncode(user.toJson()));
-    _switchUserDataContext(user);
+    await p.setBool('guest_mode', false);
+    _loadMyList();
+    _loadHistory();
     _startCloudSync(user.id);
   }
 
-  /// Real Account Registration with Password and Email Validation
+  UserModel _fromFirebase(User u, {required String fallbackName}) => UserModel(
+    id: u.uid,
+    name: (u.displayName != null && u.displayName!.isNotEmpty) ? u.displayName! : fallbackName,
+    email: u.email ?? '',
+    avatarUrl: u.photoURL ?? '',
+    authProvider: 'firebase_email',
+  );
+
+  String _authError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Email hoặc mật khẩu không đúng, hoặc tài khoản chưa tồn tại.';
+      case 'email-already-in-use':
+        return 'Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập!';
+      case 'weak-password':
+        return 'Mật khẩu quá yếu. Vui lòng đặt mật khẩu phức tạp hơn!';
+      case 'invalid-email':
+        return 'Định dạng email không hợp lệ!';
+      case 'user-disabled':
+        return 'Tài khoản này đã bị khóa.';
+      case 'too-many-requests':
+        return 'Bạn thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.';
+      case 'network-request-failed':
+        return 'Không có kết nối mạng. Vui lòng thử lại.';
+      default:
+        return 'Không thể xác thực: ${e.message ?? e.code}';
+    }
+  }
+
   Future<UserModel> registerAccount({
     required String name,
     required String email,
     required String password,
   }) async {
-    await _ensurePrefs();
     final trimmedEmail = email.trim().toLowerCase();
-    final trimmedName = name.trim().isEmpty
-        ? (trimmedEmail.contains('@') ? trimmedEmail.split('@')[0] : 'Thành viên Movix')
-        : name.trim();
+    final trimmedName = name.trim().isEmpty ? trimmedEmail.split('@')[0] : name.trim();
 
-    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(trimmedEmail)) {
+    if (!RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(trimmedEmail)) {
       throw 'Định dạng email không hợp lệ. Vui lòng nhập đúng email (VD: abc@gmail.com)';
     }
     if (password.length < 6) {
       throw 'Mật khẩu phải có độ dài tối thiểu 6 ký tự!';
     }
 
-    // 1. Kiểm tra tài khoản đã tồn tại trong danh mục tài khoản cục bộ
-    final accounts = _getRegisteredAccounts();
-    if (accounts.containsKey(trimmedEmail)) {
-      final existing = accounts[trimmedEmail] as Map<String, dynamic>;
-      // Nếu mật khẩu trùng khớp thì tự động đăng nhập luôn
-      if (existing['password'] == password) {
-        final existingUser = UserModel(
-          id: existing['id']?.toString() ?? 'usr_${DateTime.now().millisecondsSinceEpoch}',
-          name: existing['name']?.toString() ?? trimmedName,
-          email: trimmedEmail,
-          avatarUrl: existing['avatarUrl']?.toString() ?? '',
-          authProvider: existing['authProvider']?.toString() ?? 'firebase_email',
-          isVip: true,
-        );
-        await _setActiveUser(existingUser);
-        return existingUser;
-      }
-    }
-
-    UserModel? createdUser;
-
-    // 2. Đăng ký trực tiếp lên Cloud Database (Firebase Authentication)
+    UserModel user;
     try {
-      final userCred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: trimmedEmail,
         password: password,
       );
-      if (userCred.user != null) {
-        await userCred.user!.updateDisplayName(trimmedName);
-        createdUser = UserModel(
-          id: userCred.user!.uid,
-          name: trimmedName,
-          email: trimmedEmail,
-          avatarUrl: '',
-          authProvider: 'firebase_email',
-          isVip: true,
-        );
-      }
+      await cred.user!.updateDisplayName(trimmedName);
+      user = UserModel(
+        id: cred.user!.uid,
+        name: trimmedName,
+        email: trimmedEmail,
+        avatarUrl: '',
+        authProvider: 'firebase_email',
+      );
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        // Thử đăng nhập luôn bằng mật khẩu vừa nhập
-        try {
-          final loginCred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: trimmedEmail,
-            password: password,
-          );
-          if (loginCred.user != null) {
-            final u = loginCred.user!;
-            createdUser = UserModel(
-              id: u.uid,
-              name: (u.displayName != null && u.displayName!.isNotEmpty) ? u.displayName! : trimmedName,
-              email: trimmedEmail,
-              avatarUrl: u.photoURL ?? '',
-              authProvider: 'firebase_email',
-              isVip: true,
-            );
-          }
-        } catch (_) {
-          throw 'Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng chuyển sang Đăng nhập!';
-        }
-      } else if (e.code == 'weak-password') {
-        throw 'Mật khẩu quá yếu. Vui lòng đặt mật khẩu phức tạp hơn!';
-      } else if (e.code == 'invalid-email') {
-        throw 'Định dạng email không hợp lệ!';
-      }
-      debugPrint('Firebase registration fallback: ${e.code} ${e.message}');
+      throw _authError(e);
     } catch (e) {
-      debugPrint('General auth error: $e');
+      debugPrint('Register error: $e');
+      throw 'Không kết nối được máy chủ tài khoản. Vui lòng thử lại.';
     }
-
-    createdUser ??= UserModel(
-      id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-      name: trimmedName,
-      email: trimmedEmail,
-      avatarUrl: '',
-      authProvider: 'email',
-      isVip: true,
-    );
-
-    // Lưu đồng bộ vào danh mục tài khoản
-    accounts[trimmedEmail] = {
-      'id': createdUser.id,
-      'name': createdUser.name,
-      'email': trimmedEmail,
-      'password': password,
-      'avatarUrl': createdUser.avatarUrl,
-      'authProvider': createdUser.authProvider,
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    await _saveRegisteredAccounts(accounts);
-    await _setActiveUser(createdUser);
-    return createdUser;
+    await _setActiveUser(user);
+    return user;
   }
 
-  /// Real Account Login with Password Verification
   Future<UserModel> loginAccount({
     required String email,
     required String password,
   }) async {
-    await _ensurePrefs();
     final trimmedEmail = email.trim().toLowerCase();
     if (trimmedEmail.isEmpty || password.isEmpty) {
       throw 'Vui lòng nhập đầy đủ Email và Mật khẩu!';
     }
 
-    UserModel? loggedInUser;
-
-    // 1. Đăng nhập trực tiếp qua Cloud Database (Firebase Authentication)
+    UserModel user;
     try {
-      final userCred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: trimmedEmail,
         password: password,
       );
-      if (userCred.user != null) {
-        final u = userCred.user!;
-        loggedInUser = UserModel(
-          id: u.uid,
-          name: (u.displayName != null && u.displayName!.isNotEmpty) ? u.displayName! : trimmedEmail.split('@')[0],
-          email: trimmedEmail,
-          avatarUrl: u.photoURL ?? '',
-          authProvider: 'firebase_email',
-          isVip: true,
-        );
-      }
+      user = _fromFirebase(cred.user!, fallbackName: trimmedEmail.split('@')[0]);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-        throw 'Mật khẩu không chính xác! Vui lòng kiểm tra lại.';
-      } else if (e.code == 'user-not-found') {
-        throw 'Tài khoản chưa tồn tại trên hệ thống. Vui lòng bấm Đăng ký tài khoản mới!';
-      } else if (e.code == 'user-disabled') {
-        throw 'Tài khoản này đã bị khóa.';
-      } else if (e.code == 'invalid-email') {
-        throw 'Định dạng email không hợp lệ!';
-      }
-      debugPrint('Firebase login fallback: ${e.code} ${e.message}');
+      throw _authError(e);
     } catch (e) {
-      debugPrint('Firebase general login exception: $e');
+      debugPrint('Login error: $e');
+      throw 'Không kết nối được máy chủ tài khoản. Vui lòng thử lại.';
     }
-
-    // 2. Nếu Firebase đăng nhập thành công, đồng bộ vào danh mục tài khoản
-    if (loggedInUser != null) {
-      final accounts = _getRegisteredAccounts();
-      accounts[trimmedEmail] = {
-        'id': loggedInUser.id,
-        'name': loggedInUser.name,
-        'email': trimmedEmail,
-        'password': password,
-        'avatarUrl': loggedInUser.avatarUrl,
-        'authProvider': 'firebase_email',
-        'createdAt': DateTime.now().toIso8601String(),
-      };
-      await _saveRegisteredAccounts(accounts);
-      await _setActiveUser(loggedInUser);
-      return loggedInUser;
-    }
-
-    // 3. Fallback vào danh mục tài khoản đã lưu
-    final accounts = _getRegisteredAccounts();
-    if (accounts.containsKey(trimmedEmail)) {
-      final record = accounts[trimmedEmail] as Map<String, dynamic>;
-      final storedPassword = record['password']?.toString() ?? '';
-      if (storedPassword.isNotEmpty && storedPassword != password) {
-        throw 'Mật khẩu không chính xác! Vui lòng kiểm tra lại.';
-      }
-
-      loggedInUser = UserModel(
-        id: record['id']?.toString() ?? 'usr_${DateTime.now().millisecondsSinceEpoch}',
-        name: record['name']?.toString() ?? trimmedEmail.split('@')[0],
-        email: trimmedEmail,
-        avatarUrl: record['avatarUrl']?.toString() ?? '',
-        authProvider: record['authProvider']?.toString() ?? 'email',
-        isVip: true,
-      );
-
-      await _setActiveUser(loggedInUser);
-      return loggedInUser;
-    }
-
-    throw 'Tài khoản chưa tồn tại trên hệ thống. Bạn hãy bấm "Đăng ký ngay" bên dưới để tạo tài khoản!';
+    await _setActiveUser(user);
+    return user;
   }
 
+  /// Ghi nhận phiên Google. [id] phải là UID do Firebase Auth cấp.
   Future<void> signInWithGoogle({
     required String id,
     required String name,
@@ -618,27 +566,13 @@ class UserStorage {
     required String avatarUrl,
   }) async {
     final cleanEmail = email.toLowerCase().trim();
-    final user = UserModel(
-      id: id.isNotEmpty ? id : 'google_${cleanEmail.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}',
+    await _setActiveUser(UserModel(
+      id: id,
       name: name.isNotEmpty ? name : cleanEmail.split('@')[0],
       email: cleanEmail,
       avatarUrl: avatarUrl,
       authProvider: 'google',
-      isVip: true,
-    );
-
-    final accounts = _getRegisteredAccounts();
-    accounts[cleanEmail] = {
-      'id': user.id,
-      'name': user.name,
-      'email': cleanEmail,
-      'password': 'google_oauth_authorized',
-      'avatarUrl': user.avatarUrl,
-      'authProvider': 'google',
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    await _saveRegisteredAccounts(accounts);
-    await _setActiveUser(user);
+    ));
   }
 
   Future<void> signOut() async {
@@ -648,24 +582,31 @@ class UserStorage {
     } catch (_) {}
     currentUserNotifier.value = null;
     await _prefs?.remove('user_profile');
-    _switchUserDataContext(null);
+    await _prefs?.setBool('guest_mode', false);
+    _loadMyList();
+    _loadHistory();
   }
 
-  Future<void> updateProfile({
-    required String name,
-    required String email,
-    String? avatarUrl,
-  }) async {
+  /// Email là định danh đăng nhập nên không đổi ở đây.
+  Future<void> updateProfile({required String name, String? avatarUrl}) async {
     final current = currentUserNotifier.value;
+    if (current == null) return;
     final user = UserModel(
-      id: current?.id ?? 'usr_${DateTime.now().millisecondsSinceEpoch}',
+      id: current.id,
       name: name,
-      email: email,
-      avatarUrl: avatarUrl ?? current?.avatarUrl ?? '',
-      authProvider: current?.authProvider ?? 'email',
-      isVip: true,
+      email: current.email,
+      avatarUrl: avatarUrl ?? current.avatarUrl,
+      authProvider: current.authProvider,
     );
-    await _setActiveUser(user);
+    currentUserNotifier.value = user;
+    await _prefs?.setString('user_profile', jsonEncode(user.toJson()));
+    try {
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      await firebaseUser?.updateDisplayName(user.name);
+      if (user.avatarUrl.isNotEmpty) await firebaseUser?.updatePhotoURL(user.avatarUrl);
+    } catch (e) {
+      debugPrint('Firebase updateProfile note: $e');
+    }
   }
 
   Future<void> changePassword({
@@ -673,41 +614,25 @@ class UserStorage {
     required String newPassword,
   }) async {
     final user = currentUserNotifier.value;
-    if (user == null) {
-      throw 'Vui lòng đăng nhập để đổi mật khẩu!';
-    }
+    if (user == null) throw 'Vui lòng đăng nhập để đổi mật khẩu!';
     if (user.authProvider == 'google') {
       throw 'Tài khoản đăng nhập bằng Google không sử dụng mật khẩu riêng.';
     }
-    if (newPassword.length < 6) {
-      throw 'Mật khẩu mới phải có tối thiểu 6 ký tự!';
-    }
+    if (newPassword.length < 6) throw 'Mật khẩu mới phải có tối thiểu 6 ký tự!';
 
-    final trimmedEmail = user.email.toLowerCase().trim();
-    final accounts = _getRegisteredAccounts();
-    if (!accounts.containsKey(trimmedEmail)) {
-      throw 'Không tìm thấy dữ liệu tài khoản!';
-    }
-
-    final record = accounts[trimmedEmail] as Map<String, dynamic>;
-    final storedPassword = record['password']?.toString() ?? '';
-    if (storedPassword != oldPassword) {
-      throw 'Mật khẩu hiện tại không chính xác!';
-    }
-
-    // Try updating Firebase Auth password if active
     try {
-      final curUser = FirebaseAuth.instance.currentUser;
-      if (curUser != null) {
-        await curUser.updatePassword(newPassword);
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      if (firebaseUser == null) throw 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      await firebaseUser.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: user.email, password: oldPassword),
+      );
+      await firebaseUser.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        throw 'Mật khẩu hiện tại không chính xác!';
       }
-    } catch (e) {
-      debugPrint('Firebase updatePassword warning: $e');
+      throw _authError(e);
     }
-
-    // Update in local accounts registry
-    accounts[trimmedEmail]['password'] = newPassword;
-    await _saveRegisteredAccounts(accounts);
   }
 
   Future<void> clearWatchHistory() async {
@@ -726,28 +651,7 @@ class UserStorage {
 
   // --- MY LIST (Favorites - Per Account Scoped) ---
   void _loadMyList() {
-    if (_prefs == null) return;
-    final key = _getMyListKey();
-    var jsonStr = _prefs!.getString(key);
-
-    // Migration fallback for existing data from legacy 'user_my_list'
-    if (jsonStr == null && currentUserNotifier.value != null) {
-      jsonStr = _prefs!.getString('user_my_list');
-      if (jsonStr != null) {
-        _prefs!.setString(key, jsonStr);
-      }
-    }
-
-    if (jsonStr != null) {
-      try {
-        final list = jsonDecode(jsonStr) as List;
-        myListNotifier.value = list.map((e) => MovieItem.fromJson(e)).toList();
-        return;
-      } catch (e) {
-        debugPrint('Error loading My List: $e');
-      }
-    }
-    myListNotifier.value = [];
+    myListNotifier.value = _decodeList(_getMyListKey(), MovieItem.fromJson);
   }
 
   bool _isSameMovie(MovieItem a, String slug, int? tmdbId) {
@@ -792,28 +696,7 @@ class UserStorage {
 
   // --- WATCH HISTORY & RESUME (Per Account Scoped) ---
   void _loadHistory() {
-    if (_prefs == null) return;
-    final key = _getHistoryKey();
-    var jsonStr = _prefs!.getString(key);
-
-    // Migration fallback for existing data from legacy 'user_history'
-    if (jsonStr == null && currentUserNotifier.value != null) {
-      jsonStr = _prefs!.getString('user_history');
-      if (jsonStr != null) {
-        _prefs!.setString(key, jsonStr);
-      }
-    }
-
-    if (jsonStr != null) {
-      try {
-        final list = jsonDecode(jsonStr) as List;
-        historyNotifier.value = list.map((e) => WatchProgress.fromJson(e)).toList();
-        return;
-      } catch (e) {
-        debugPrint('Error loading Watch History: $e');
-      }
-    }
-    historyNotifier.value = [];
+    historyNotifier.value = _decodeList(_getHistoryKey(), WatchProgress.fromJson);
   }
 
   WatchProgress? getProgress(String movieSlug) {

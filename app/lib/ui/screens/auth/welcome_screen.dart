@@ -25,8 +25,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       'image': 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=800&auto=format&fit=crop&q=80',
     },
     {
-      'title': 'Tải xuống & Xem ngoại tuyến',
-      'subtitle': 'Dễ dàng tải về máy những bộ phim yêu thích để thưởng thức bất kỳ lúc nào, mọi nơi.',
+      'title': 'Lưu lại & Xem tiếp',
+      'subtitle': 'Lưu phim yêu thích và xem tiếp đúng đoạn đang dở bất cứ lúc nào.',
       'image': 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&auto=format&fit=crop&q=80',
     },
   ];

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/cache/user_storage.dart';
 import '../../../core/theme/app_colors.dart';
-import 'create_pin_screen.dart';
+import '../main_screen.dart';
 
 class FillProfileScreen extends StatefulWidget {
   const FillProfileScreen({super.key});
@@ -38,17 +38,14 @@ class _FillProfileScreenState extends State<FillProfileScreen> {
 
   void _onContinue() async {
     final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
-    if (name.isNotEmpty && email.isNotEmpty) {
-      await UserStorage().updateProfile(
-        name: name,
-        email: email,
-      );
+    if (name.isNotEmpty) {
+      await UserStorage().updateProfile(name: name);
     }
     if (mounted) {
-      Navigator.push(
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const CreatePinScreen()),
+        MaterialPageRoute(builder: (context) => const MainScreen()),
+        (route) => false,
       );
     }
   }
@@ -116,6 +113,7 @@ class _FillProfileScreenState extends State<FillProfileScreen> {
               _buildInputField(
                 label: 'Địa chỉ Email',
                 controller: _emailController,
+                readOnly: true,
                 hint: 'Nhập địa chỉ email',
                 keyboardType: TextInputType.emailAddress,
               ),
@@ -192,6 +190,7 @@ class _FillProfileScreenState extends State<FillProfileScreen> {
     required TextEditingController controller,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    bool readOnly = false,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -203,6 +202,7 @@ class _FillProfileScreenState extends State<FillProfileScreen> {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
+        readOnly: readOnly,
         style: const TextStyle(color: Colors.white, fontSize: 14),
         decoration: InputDecoration(
           labelText: label,

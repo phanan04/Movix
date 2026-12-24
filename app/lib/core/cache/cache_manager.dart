@@ -120,8 +120,14 @@ class CacheManager {
     }
   }
 
-  void clear() {
+  /// Chỉ xóa dữ liệu cache API. SharedPreferences còn chứa phiên đăng nhập,
+  /// tài khoản, lịch sử, danh sách và cài đặt nên không được xóa toàn bộ.
+  Future<void> clear() async {
     _memCache.clear();
-    _prefs?.clear();
+    final prefs = _prefs;
+    if (prefs == null) return;
+    for (final key in prefs.getKeys().where((k) => k.startsWith('cache_')).toList()) {
+      await prefs.remove(key);
+    }
   }
 }

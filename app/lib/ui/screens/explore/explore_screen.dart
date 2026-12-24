@@ -43,6 +43,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   bool _hasMoreSearch = true;
   String? _searchError;
 
+  // Số thứ tự yêu cầu: kết quả của yêu cầu cũ bị bỏ qua
+  int _exploreRequest = 0;
+  int _searchRequest = 0;
+
   @override
   void initState() {
     super.initState();
@@ -72,8 +76,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   Future<void> _fetchExploreMovies({bool isRefresh = false}) async {
-    if (_isLoadingExplore) return;
-    if (!isRefresh && !_hasMoreExplore) return;
+    // Từ khóa/bộ lọc mới luôn được chạy, chỉ trang kế tiếp mới phải chờ
+    if (!isRefresh && (_isLoadingExplore || !_hasMoreExplore)) return;
+    final request = isRefresh ? ++_exploreRequest : _exploreRequest;
 
     final targetPage = isRefresh ? 1 : _explorePage + 1;
     setState(() {
@@ -119,7 +124,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         );
       }
 
-      if (mounted) {
+      if (mounted && request == _exploreRequest) {
         setState(() {
           _explorePage = targetPage;
           _isLoadingExplore = false;
@@ -137,7 +142,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && request == _exploreRequest) {
         setState(() {
           _isLoadingExplore = false;
           if (isRefresh && _exploreMovies.isEmpty) {
@@ -151,8 +156,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   Future<void> _fetchSearchMovies(String query, {bool isRefresh = false}) async {
     final cleanQ = query.trim();
     if (cleanQ.isEmpty) return;
-    if (_isLoadingSearch) return;
-    if (!isRefresh && !_hasMoreSearch) return;
+    // Từ khóa/bộ lọc mới luôn được chạy, chỉ trang kế tiếp mới phải chờ
+    if (!isRefresh && (_isLoadingSearch || !_hasMoreSearch)) return;
+    final request = isRefresh ? ++_searchRequest : _searchRequest;
 
     final targetPage = isRefresh ? 1 : _searchPage + 1;
     setState(() {
@@ -187,7 +193,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         );
       }
 
-      if (mounted) {
+      if (mounted && request == _searchRequest) {
         setState(() {
           _searchPage = targetPage;
           _isLoadingSearch = false;
@@ -205,7 +211,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && request == _searchRequest) {
         setState(() {
           _isLoadingSearch = false;
           if (isRefresh && _searchMovies.isEmpty) {
@@ -249,7 +255,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       if (q.isNotEmpty) {
         _fetchSearchMovies(q, isRefresh: true);
       } else {
+        _searchRequest++;
         setState(() {
+          _isLoadingSearch = false;
           _searchMovies = [];
           _searchPage = 1;
           _hasMoreSearch = true;
@@ -262,7 +270,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   void _clearSearch() {
     _searchController.clear();
     ref.read(searchQueryProvider.notifier).setQuery('');
+    _debounceTimer?.cancel();
+    _searchRequest++;
     setState(() {
+      _isLoadingSearch = false;
       _searchMovies = [];
       _searchPage = 1;
       _hasMoreSearch = true;

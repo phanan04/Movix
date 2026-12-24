@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api/phim_api_service.dart';
 import '../core/models/movie_model.dart';
@@ -326,13 +327,28 @@ extension AppSourceModeExtension on AppSourceMode {
 }
 
 class AppSourceModeNotifier extends Notifier<AppSourceMode> {
+  static const _prefsKey = 'app_source_mode';
+  static AppSourceMode _saved = AppSourceMode.tmdb;
+
+  /// Gọi một lần trước runApp để đọc lựa chọn đã lưu
+  static Future<void> loadSaved() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_prefsKey) == AppSourceMode.kkphim.name) {
+      _saved = AppSourceMode.kkphim;
+    }
+  }
+
   @override
-  AppSourceMode build() => AppSourceMode.tmdb;
+  AppSourceMode build() => _saved;
 
   void setMode(AppSourceMode mode) => state = mode;
 
   @override
-  set state(AppSourceMode val) => super.state = val;
+  set state(AppSourceMode val) {
+    super.state = val;
+    _saved = val;
+    SharedPreferences.getInstance().then((prefs) => prefs.setString(_prefsKey, val.name));
+  }
 }
 
 final appSourceModeProvider = NotifierProvider<AppSourceModeNotifier, AppSourceMode>(

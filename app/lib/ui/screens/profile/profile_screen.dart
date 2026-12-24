@@ -12,7 +12,6 @@ import '../../../core/theme/app_colors.dart';
 import '../auth/google_auth_service.dart';
 import '../auth/lets_you_in_screen.dart';
 import '../settings/edit_profile_screen.dart';
-import '../settings/notification_settings_screen.dart';
 import '../settings/security_screen.dart';
 import '../settings/help_center_screen.dart';
 import '../settings/privacy_policy_screen.dart';
@@ -179,6 +178,10 @@ class ProfileScreen extends StatelessWidget {
             title: 'Chỉnh sửa hồ sơ',
             subtitle: 'Đổi tên hiển thị và ảnh đại diện',
             onTap: () {
+              if (UserStorage().currentUserNotifier.value == null) {
+                AppToast.show(context, 'Vui lòng đăng nhập để chỉnh sửa hồ sơ', icon: Icons.lock_outline_rounded);
+                return;
+              }
               Navigator.push(context, MaterialPageRoute(builder: (context) => const EditProfileScreen()));
             },
           ),
@@ -188,14 +191,6 @@ class ProfileScreen extends StatelessWidget {
             subtitle: 'Đổi mật khẩu và quản lý dữ liệu xem phim',
             onTap: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const SecurityScreen()));
-            },
-          ),
-          _buildSettingsTile(
-            icon: Icons.notifications_none_rounded,
-            title: 'Cài đặt thông báo',
-            subtitle: 'Tùy chỉnh thông báo phim mới và cập nhật',
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationSettingsScreen()));
             },
           ),
           _buildSettingsTile(
@@ -434,28 +429,31 @@ class ProfileScreen extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (loadingCtx) => Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border, width: 0.5),
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.primary),
-              ),
-              SizedBox(width: 16),
-              Text(
-                'Đang kiểm tra bản cập nhật...',
-                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-            ],
+      builder: (loadingCtx) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border, width: 0.5),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.primary),
+                ),
+                SizedBox(width: 16),
+                Text(
+                  'Đang kiểm tra bản cập nhật...',
+                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -646,63 +644,66 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (dlCtx) {
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Row(
-            children: [
-              Icon(Icons.downloading_rounded, color: AppColors.primary, size: 28),
-              SizedBox(width: 10),
-              Text(
-                'Đang cập nhật Movix...',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Đang tải gói cài đặt $tagName trực tiếp về máy...',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              ValueListenableBuilder<double>(
-                valueListenable: progressNotifier,
-                builder: (context, progress, _) {
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress > 0 ? progress : null,
-                      backgroundColor: AppColors.surfaceLight,
-                      color: AppColors.primary,
-                      minHeight: 8,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              ValueListenableBuilder<String>(
-                valueListenable: statusNotifier,
-                builder: (context, status, _) {
-                  return Text(
-                    status,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                  );
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                cancelToken.cancel();
-                Navigator.of(dlCtx).pop();
-              },
-              child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
+        return PopScope(
+          canPop: false,
+          child: AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            title: const Row(
+              children: [
+                Icon(Icons.downloading_rounded, color: AppColors.primary, size: 28),
+                SizedBox(width: 10),
+                Text(
+                  'Đang cập nhật Movix...',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ],
             ),
-          ],
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Đang tải gói cài đặt $tagName trực tiếp về máy...',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                ValueListenableBuilder<double>(
+                  valueListenable: progressNotifier,
+                  builder: (context, progress, _) {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: progress > 0 ? progress : null,
+                        backgroundColor: AppColors.surfaceLight,
+                        color: AppColors.primary,
+                        minHeight: 8,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                ValueListenableBuilder<String>(
+                  valueListenable: statusNotifier,
+                  builder: (context, status, _) {
+                    return Text(
+                      status,
+                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    );
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cancelToken.cancel();
+                  Navigator.of(dlCtx).pop();
+                },
+                child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -729,6 +730,9 @@ class ProfileScreen extends StatelessWidget {
         },
       );
 
+      // Nút Hủy đã tự đóng popup, không đóng thêm lần nữa
+      if (cancelToken.isCancelled) return;
+
       // Đóng popup tiến trình tải
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -741,10 +745,10 @@ class ProfileScreen extends StatelessWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
         if (cancelToken.isCancelled) {
           AppToast.show(context, 'Đã hủy tải bản cập nhật');
         } else {
+          Navigator.of(context, rootNavigator: true).pop();
           AppToast.show(context, 'Tải trực tiếp thất bại, chuyển sang trình duyệt');
           final uri = Uri.parse(downloadUrl);
           if (await canLaunchUrl(uri)) {

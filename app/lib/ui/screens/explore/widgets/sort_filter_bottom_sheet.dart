@@ -50,8 +50,6 @@ class _SortFilterBottomSheetState extends State<SortFilterBottomSheet> {
     {'name': 'Thời gian cập nhật', 'id': 'modified.time'},
     {'name': 'Thời gian đăng', 'id': '_id'},
     {'name': 'Năm sản xuất', 'id': 'year'},
-    {'name': 'Phổ biến nhất', 'id': 'popular'},
-    {'name': 'Điểm đánh giá cao', 'id': 'rating'},
   ];
 
   // 2. Ngôn ngữ / Định dạng chuẩn KKPhim

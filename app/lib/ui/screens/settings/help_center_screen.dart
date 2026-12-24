@@ -18,10 +18,6 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> with SingleTickerPr
       'a': 'Movix là ứng dụng giải trí xem phim trực tuyến chất lượng cao, cung cấp hàng ngàn bộ phim lẻ, phim bộ, phim chiếu rạp và anime hoàn toàn miễn phí với máy chủ tốc độ cao.',
     },
     {
-      'q': 'Làm thế nào để tải phim xem ngoại tuyến?',
-      'a': 'Tại trang chi tiết phim, bạn nhấn vào nút "Tải xuống" và chọn chất lượng video mong muốn (720p hoặc 1080p). Phim sẽ được lưu trữ an toàn trong mục "Tải xuống" của bạn.',
-    },
-    {
       'q': 'Tôi bị giật lag khi xem phim thì phải làm sao?',
       'a': 'Bạn có thể chuyển đổi giữa các máy chủ phát (Server HLS Siêu Tốc hoặc Server Dự Phòng) ở phần danh sách tập của phim, hoặc vào mục "Cá nhân" chọn "Dọn dẹp bộ nhớ đệm (Cache)".',
     },
@@ -101,6 +97,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> with SingleTickerPr
               Expanded(
                 child: TextField(
                   controller: _searchController,
+                  onChanged: (_) => setState(() {}),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: const InputDecoration(
                     hintText: 'Tìm kiếm câu hỏi thắc mắc...',
@@ -115,8 +112,12 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> with SingleTickerPr
         ),
         const SizedBox(height: 16),
 
-        ..._faqs.map((faq) {
+        ..._faqs.where((faq) {
+          final query = _searchController.text.trim().toLowerCase();
+          return query.isEmpty || '${faq['q']} ${faq['a']}'.toLowerCase().contains(query);
+        }).map((faq) {
           return Container(
+            key: ValueKey(faq['q']),
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               color: AppColors.surface,

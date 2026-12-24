@@ -57,6 +57,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.watch(tvShowsMoviesProvider)
         : null;
 
+    // Hàng chính lỗi hoặc rỗng nghĩa là không tải được dữ liệu
+    final mainAsync = currentMode == AppSourceMode.tmdb ? tmdbTrendingAsync! : newUpdatesAsync!;
+    final loadFailed = !mainAsync.isLoading && (mainAsync.hasError || (mainAsync.value?.isEmpty ?? false));
+
     return Scaffold(
       backgroundColor: AppColors.background,
       extendBodyBehindAppBar: !isTabletLandscape,
@@ -126,16 +130,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: RefreshIndicator(
         color: AppColors.primary,
         backgroundColor: AppColors.surface,
-        onRefresh: () async {
-          ref.invalidate(trendingCategoryMoviesProvider);
-          ref.invalidate(trendingPersonsProvider);
-          ref.invalidate(newUpdatesProvider);
-          ref.invalidate(topTenMoviesProvider);
-          ref.invalidate(seriesMoviesProvider);
-          ref.invalidate(singleMoviesProvider);
-          ref.invalidate(animeMoviesProvider);
-          ref.invalidate(tvShowsMoviesProvider);
-        },
+        onRefresh: () async => _reload(),
         child: MediaQuery.removePadding(
           context: context,
           removeTop: !isTabletLandscape,
@@ -145,7 +140,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             slivers: [
             // 1. Hero Banner phù hợp với Nguồn đang chọn (TMDb / KKPhim)
             SliverToBoxAdapter(
-              child: currentMode == AppSourceMode.tmdb
+              child: loadFailed
+                  ? _buildLoadError(context)
+                  : currentMode == AppSourceMode.tmdb
                   ? tmdbTrendingAsync!.when(
                       data: (movies) => HeroBanner(
                         movie: movies.isNotEmpty ? movies.first : null,
@@ -293,6 +290,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     ),
+    );
+  }
+
+  void _reload() {
+    ref.invalidate(trendingCategoryMoviesProvider);
+    ref.invalidate(trendingPersonsProvider);
+    ref.invalidate(newUpdatesProvider);
+    ref.invalidate(topTenMoviesProvider);
+    ref.invalidate(seriesMoviesProvider);
+    ref.invalidate(singleMoviesProvider);
+    ref.invalidate(animeMoviesProvider);
+    ref.invalidate(tvShowsMoviesProvider);
+  }
+
+  Widget _buildLoadError(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.48,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.textSecondary),
+            const SizedBox(height: 12),
+            const Text(
+              'Không tải được phim. Hãy kiểm tra kết nối mạng.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Thử lại'),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

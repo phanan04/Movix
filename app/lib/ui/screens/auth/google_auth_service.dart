@@ -72,35 +72,19 @@ class GoogleAuthService {
 
         final GoogleSignInAccount googleAccount = await GoogleSignIn.instance.authenticate();
 
-        String userId = 'google_${googleAccount.id}';
-        String name = googleAccount.displayName ?? googleAccount.email.split('@')[0];
-        String email = googleAccount.email;
-        String avatarUrl = googleAccount.photoUrl ?? '';
-
-        // Attempt linking with Firebase Auth Credential if available
-        try {
-          final idToken = googleAccount.authentication.idToken;
-          if (idToken != null && idToken.isNotEmpty) {
-            final AuthCredential credential = GoogleAuthProvider.credential(
-              idToken: idToken,
-            );
-            final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-            if (userCredential.user != null) {
-              userId = userCredential.user!.uid;
-              name = userCredential.user!.displayName ?? name;
-              email = userCredential.user!.email ?? email;
-              avatarUrl = userCredential.user!.photoURL ?? avatarUrl;
-            }
-          }
-        } catch (firebaseErr) {
-          debugPrint('Firebase link warning (using GoogleSignIn verified account directly): $firebaseErr');
-        }
+        // Chỉ chấp nhận phiên do Firebase Auth xác thực; lỗi sẽ rơi xuống catch bên dưới
+        final userCredential = await FirebaseAuth.instance.signInWithCredential(
+          GoogleAuthProvider.credential(idToken: googleAccount.authentication.idToken),
+        );
+        final firebaseUser = userCredential.user!;
+        final String email = firebaseUser.email ?? googleAccount.email;
+        final String name = firebaseUser.displayName ?? googleAccount.displayName ?? email.split('@')[0];
 
         await UserStorage().signInWithGoogle(
-          id: userId,
+          id: firebaseUser.uid,
           name: name,
           email: email,
-          avatarUrl: avatarUrl,
+          avatarUrl: firebaseUser.photoURL ?? googleAccount.photoUrl ?? '',
         );
 
         if (context.mounted) {
@@ -167,7 +151,7 @@ class GoogleAuthService {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Tính năng đăng nhập nhanh qua Google hiện chưa được kích hoạt trên bản cài đặt này.\n\nBạn có thể đăng nhập bằng Email & Mật khẩu hoặc bấm "Trải nghiệm ngay" để thưởng thức phim tức thì!',
+                      'Tính năng đăng nhập nhanh qua Google không thành công.\n\nBạn có thể đăng nhập bằng Email & Mật khẩu hoặc bấm "Trải nghiệm ngay" để thưởng thức phim tức thì!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: AppColors.textSecondary,

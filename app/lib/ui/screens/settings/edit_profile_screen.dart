@@ -102,7 +102,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   void _onSave() async {
     final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
 
     if (name.isEmpty) {
       AppToast.show(context, 'Tên hiển thị không được để trống!');
@@ -111,7 +110,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     await _userStorage.updateProfile(
       name: name,
-      email: email.isNotEmpty ? email : (_userStorage.currentUserNotifier.value?.email ?? ''),
       avatarUrl: _avatarUrl,
     );
 

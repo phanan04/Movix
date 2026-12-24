@@ -28,7 +28,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             const SizedBox(height: 16),
             _buildSection(
               '2. Dữ liệu chúng tôi thu thập',
-              'Chúng tôi chỉ lưu trữ cục bộ trên thiết bị của bạn: lịch sử xem phim, danh sách phim yêu thích (My List), vị trí phút xem dở dang và mã PIN bảo mật nhằm mục đích tối ưu trải nghiệm xem phim.',
+              'Lịch sử xem phim, danh sách phim yêu thích (My List) và vị trí xem dở được lưu trên thiết bị. Khi bạn đăng nhập, các dữ liệu này được đồng bộ lên máy chủ Firebase.',
             ),
             const SizedBox(height: 16),
             _buildSection(

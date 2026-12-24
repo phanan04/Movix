@@ -8,7 +8,6 @@ import '../../providers/movie_providers.dart';
 import 'home/home_screen.dart';
 import 'explore/explore_screen.dart';
 import 'my_list/my_list_screen.dart';
-import 'download/download_screen.dart';
 import 'profile/profile_screen.dart';
 import 'home/notification_screen.dart';
 import '../widgets/tv_focusable.dart';
@@ -27,13 +26,12 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
   late final AnimationController _tabFadeController;
   late final Animation<double> _tabFadeAnimation;
 
-  // Scroll controllers cho 5 tab điều hướng chuẩn trải nghiệm YouTube, Facebook, Twitter
+  // Scroll controllers cho 4 tab điều hướng chuẩn trải nghiệm YouTube, Facebook, Twitter
   // Nhấn vào tab đang chọn -> cuộn mượt mà lên đầu trang
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _exploreScrollController = ScrollController();
   final ScrollController _myListFavScrollController = ScrollController();
   final ScrollController _myListHistScrollController = ScrollController();
-  final ScrollController _downloadScrollController = ScrollController();
   final ScrollController _profileScrollController = ScrollController();
 
   @override
@@ -57,7 +55,6 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
     _exploreScrollController.dispose();
     _myListFavScrollController.dispose();
     _myListHistScrollController.dispose();
-    _downloadScrollController.dispose();
     _profileScrollController.dispose();
     super.dispose();
   }
@@ -88,9 +85,6 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
           _scrollToTop(_myListHistScrollController);
           break;
         case 3:
-          _scrollToTop(_downloadScrollController);
-          break;
-        case 4:
           _scrollToTop(_profileScrollController);
           break;
       }
@@ -301,8 +295,6 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
             _buildSidebarItem(1, Icons.search_rounded, Icons.search_rounded, 'Tìm kiếm', requestFocus: true),
             const SizedBox(height: 18),
             _buildSidebarItem(2, Icons.bookmark_rounded, Icons.bookmark_border_rounded, 'Danh sách của tôi'),
-            const SizedBox(height: 18),
-            _buildSidebarItem(3, Icons.file_download_rounded, Icons.file_download_outlined, 'Tải xuống'),
 
             const Spacer(),
 
@@ -318,7 +310,7 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
               },
             ),
             const SizedBox(height: 14),
-            _buildSidebarItem(4, Icons.person_rounded, Icons.person_outline_rounded, 'Tài khoản'),
+            _buildSidebarItem(3, Icons.person_rounded, Icons.person_outline_rounded, 'Tài khoản'),
             const SizedBox(height: 16),
           ],
         ),
@@ -331,7 +323,6 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
       (Icons.home_rounded, Icons.home_outlined, 'Trang chủ'),
       (Icons.explore_rounded, Icons.explore_outlined, 'Khám phá'),
       (Icons.bookmark_rounded, Icons.bookmark_border_rounded, 'Danh sách'),
-      (Icons.file_download_rounded, Icons.file_download_outlined, 'Tải xuống'),
       (Icons.person_rounded, Icons.person_outline_rounded, 'Cá nhân'),
     ];
 
@@ -457,13 +448,6 @@ class _MainScreenState extends ConsumerState<MainScreen> with SingleTickerProvid
         child: MyListScreen(
           scrollController: _myListFavScrollController,
           historyScrollController: _myListHistScrollController,
-        ),
-      ),
-      Padding(
-        padding: EdgeInsets.only(left: isTabletLandscape ? 64 : 0),
-        child: DownloadScreen(
-          onExploreTap: () => _switchTab(1, requestFocus: false),
-          scrollController: _downloadScrollController,
         ),
       ),
       Padding(

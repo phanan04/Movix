@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/cache/user_storage.dart';
+import '../main_screen.dart';
 import 'sign_in_screen.dart';
 import 'sign_up_screen.dart';
 import 'google_auth_service.dart';
@@ -113,7 +115,23 @@ class LetsYouInScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () async {
+                  await UserStorage().enterAsGuest();
+                  if (!context.mounted) return;
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (context) => const MainScreen()),
+                    (route) => false,
+                  );
+                },
+                child: const Text(
+                  'Trải nghiệm ngay, không cần đăng nhập',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: 8),
 
               // Footer: Don't have an account? Sign up
               Row(

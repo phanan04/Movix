@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'core/cache/cache_manager.dart';
 import 'core/cache/user_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/movie_providers.dart';
 import 'ui/screens/main_screen.dart';
 import 'ui/screens/auth/welcome_screen.dart';
 
@@ -16,16 +17,16 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 120 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 400;
 
-  // Khởi động song song Firebase và hệ thống cache để tăng tốc mở app tức thì
+  // Firebase phải sẵn sàng trước, vì UserStorage kiểm tra phiên đăng nhập và đồng bộ
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (e) {
+    debugPrint('Firebase initialization: $e');
+  }
   await Future.wait([
-    Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    ).catchError((e) {
-      debugPrint('Firebase initialization: $e');
-      return Firebase.app();
-    }),
     CacheManager().init(),
     UserStorage().init(),
+    AppSourceModeNotifier.loadSaved(),
   ]);
 
   // Khóa cố định màn hình dọc cho điện thoại ngoài Player
@@ -64,7 +65,7 @@ class MovixApp extends StatelessWidget {
       home: ValueListenableBuilder<UserModel?>(
         valueListenable: UserStorage().currentUserNotifier,
         builder: (context, user, _) {
-          if (user != null) {
+          if (user != null || UserStorage().isGuestMode) {
             return const MainScreen();
           }
           return const WelcomeScreen();

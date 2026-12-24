@@ -21,7 +21,17 @@ class _MovieCommentsWidgetState extends State<MovieCommentsWidget> {
     super.dispose();
   }
 
+  /// Khách chỉ được đọc bình luận
+  bool _requireLogin() {
+    if (_userStorage.currentUserNotifier.value != null) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Vui lòng đăng nhập để bình luận và thả tim')),
+    );
+    return false;
+  }
+
   void _sendComment() async {
+    if (!_requireLogin()) return;
     final text = _commentController.text.trim();
     if (text.isNotEmpty) {
       _commentController.clear();
@@ -132,6 +142,7 @@ class _MovieCommentsWidgetState extends State<MovieCommentsWidget> {
                               color: c.isLiked ? AppColors.primary : AppColors.textSecondary,
                             ),
                             onPressed: () {
+                              if (!_requireLogin()) return;
                               setState(() {
                                 c.isLiked = !c.isLiked;
                                 c.likes += c.isLiked ? 1 : -1;
